@@ -1,0 +1,34 @@
+# 片库、播放器资料和凭据
+library/
+data/
+WebView/
+*.WebView2/
+*.db*
+*.sqlite*
+.env*
+*.pem
+*.key
+*.pfx
+*.log
+pad.json
+config.json
+cookies.txt
+test.txt
+# 运行时与构建产物
+.cache/
+dist/
+build/
+out/
+node_modules/
+*.exe
+*.dll
+*.zip
+*.tgz
+*.part
+*.7z
+*.msi
+*.tmp
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

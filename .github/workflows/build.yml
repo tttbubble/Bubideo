@@ -1,0 +1,30 @@
+name: Build Windows portable
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/check.mjs
+      - name: Build portable ZIP
+        shell: powershell
+        run: ./scripts/build.ps1
+      # 只上传脚本生成的绿色包和校验文件，排除工作区及本地资料。
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bubideo-Windows
+          path: |
+            dist/Bubideo-*-Windows-iPad.zip
+            dist/Bubideo-*-Windows-iPad.zip.sha256
+          if-no-files-found: error
