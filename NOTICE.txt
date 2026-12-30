@@ -1,0 +1,6 @@
+Bubideo Match 1.1
+Portions adapted from Cue by Mukicheung and contributors, Apache License 2.0.
+https://github.com/Mukicheung/Cue/tree/88189be0200d41daf61642af650de6e42e004a12
+See Cue-LICENSE.txt. Modified files: resources/match.mjs ports candidate filtering, ranking, JSON catalog and gateway protocol from cinebridge/connectors.py and engine.py to JS. Added strict episode matching, local library, HTTPS media and subtitle handling. No affiliation or endorsement.
+
+Bubideo 3.0 uses selected poster examples from Mukicheung/Cue cinebridge/static/posters. Cue attribution and license above. Poster artwork belongs to the respective rights holders. QR Code Generator (c) Kazuhiko Arase (MIT).
