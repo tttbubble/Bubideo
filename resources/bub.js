@@ -16,7 +16,7 @@ function group(){
  for(const g of groups){g.items.sort((a,b)=>g.type==='tv'?a.path?.localeCompare(b.path,'zh',{numeric:true}):b.size-a.size);g.best=g.items[0]}
 }
 const get=k=>groups.find(g=>g.group===k),star=g=>state.stars.includes(g.group)
-const image=(g,wide=false)=>{const key=wide&&g.back?'back':'poster';return g[key]?'<img loading="lazy" src="'+(g.sample?g[key]:(location.protocol==='http:'?'pic/':'bub://')+(key==='poster'?g.pid||g.id:g.id)+'/'+key)+'" alt="">':''}
+const image=(g,wide=false)=>{const key=wide&&g.back?'back':'poster';return g[key]?'<img class="'+(state.priv&&!wide?'privateCover':'')+'" loading="lazy" src="'+(g.sample?g[key]:(location.protocol==='http:'?'pic/':'bub://')+(key==='poster'?g.pid||g.id:g.id)+'/'+key)+'" alt="">':''}
 function header(){
  nav.innerHTML='<button id="brand" data-a="nav" data-k="home">'+logo+'Bubideo</button><nav>'+Object.entries(state.priv?{home:'私人片库',stars:'我的片单',history:'播放历史',private:'返回普通库'}:tabs).map(([k,v])=>button('nav',v,k==='private'?'lock':'',view===k?'sel':'',k)).join('')+'</nav><div class="fill"></div><label class="search">'+icon('search')+'<input id="search" placeholder="输入片名，回车找资源" value="'+esc(q)+'"><kbd>Ctrl K</kbd></label>'+button('finder','找资源','search','')+button('mobile','','mobile','','','手机播放')+button('nav','','disk',view==='sources'?'sel':'','sources','媒体源与设置')+button('nav','B','','acct','history','播放历史')+'<div class="wnd">'+['min','max','close'].map((x,i)=>button(x,'',x,'','',['最小化','最大化','关闭'][i])).join('')+'</div>'
  if(!state.priv)nav.querySelector('[data-a=finder]').insertAdjacentHTML('afterend',button('jobs','刮削','disk'));if(state.priv){$('search').parentNode.insertAdjacentHTML('afterend',button('jobs','刮削中心','search'));nav.querySelectorAll('[data-a=finder]').forEach(x=>x.remove());$('search').placeholder='搜索番号、片名、演员'}
@@ -34,7 +34,7 @@ function card(g){return '<button class="card" data-a="detail" data-k="'+g.group+
 function section(title,arr,link='',label='查看全部'){
  return '<div class="section"><div class="head"><h2>'+esc(title)+'</h2><div class="fill"></div>'+(link?button(link==='add'?'add':'nav',label+'  ›','','',link):'')+'</div><div class="grid" style="--cols:'+width+'">'+arr.map(card).join('')+'</div></div>'}
 function screen(t,s,c){return '<div class="screen"><h1>'+esc(t)+'</h1><p class="mute">'+esc(s)+'</p>'+c+'</div>'}
-function sources(){return screen('媒体源与设置 · '+state.version,'同时连接电脑和极空间 Z4Pro。仅建立索引，保留原始文件结构。','<div class="panel"><div class="head"><h2>影视目录</h2><div class="fill"></div>'+button('add','添加媒体源','plus','btn main')+'</div>'+state.sources.map(s=>'<div class="row"><div><b>'+esc(s.name)+' · '+state.files.filter(x=>x.source===s.id).length+' 份'+(s.offline?' · 离线':'')+'</b><span class="mute">'+esc(s.path)+'</span></div>'+button('refresh','更新索引','','btn',s.id)+button('remove','移除','','btn',s.id)+'</div>').join('')+'<p>使用 Windows 已授权的映射盘或共享路径。建议为极影视共用目录授予只读权限。同一目录可在两个空间分别添加。</p></div><div class="panel"><h3>在线资料 · TMDB</h3><p>可选，仅用于电影与剧集在线资料。Cue 找资源、本地播放和私人库均可留空。<a style="color:#61ead2" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">申请 API Key（v3）↗</a> 密钥保存在当前便携目录，分享前请清除。</p><input id="apiKey" type="password" class="field" placeholder="'+(state.hasKey?'已配置，输入新密钥替换':'输入 TMDB API Key')+'"><div class="actions">'+button('key','保存密钥')+button('clearKey','清除')+'</div><p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div><div class="panel"><h3>设备与播放</h3><p>电脑使用系统默认播放器。手机可通过同一局域网播放普通库资源。</p>'+button('mobile','连接手机','mobile')+'</div>')}
+function sources(){return screen('媒体源与设置 · '+state.version,'同时连接电脑和极空间 Z4Pro。仅建立索引，保留原始文件结构。','<div class="panel"><div class="head"><h2>影视目录</h2>'+(!state.pad?button('update','检查更新','disk','btn'):'')+'<div class="fill"></div>'+button('add','添加媒体源','plus','btn main')+'</div>'+state.sources.map(s=>'<div class="row"><div><b>'+esc(s.name)+' · '+state.files.filter(x=>x.source===s.id).length+' 份'+(s.offline?' · 离线':'')+'</b><span class="mute">'+esc(s.path)+'</span></div>'+button('refresh','更新索引','','btn',s.id)+button('remove','移除','','btn',s.id)+'</div>').join('')+'<p>使用 Windows 已授权的映射盘或共享路径。建议为极影视共用目录授予只读权限。同一目录可在两个空间分别添加。</p></div><div class="panel"><h3>在线资料 · TMDB</h3><p>可选，仅用于电影与剧集在线资料。Cue 找资源、本地播放和私人库均可留空。<a style="color:#61ead2" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">申请 API Key（v3）↗</a> 密钥保存在当前便携目录，分享前请清除。</p><input id="apiKey" type="password" class="field" placeholder="'+(state.hasKey?'已配置，输入新密钥替换':'输入 TMDB API Key')+'"><div class="actions">'+button('key','保存密钥')+button('clearKey','清除')+'</div><p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div><div class="panel"><h3>设备与播放</h3><p>电脑使用系统默认播放器。手机可通过同一局域网播放普通库资源。</p>'+button('mobile','连接手机','mobile')+'</div>')}
 function render(){document.body.classList.toggle('browse',view==='discover'&&!q);
  group();if(state.pad&&!state.files.length&&view!=='discover'){page.innerHTML=screen('片库为空','请在 Windows 端添加目录','');return}nav.classList.toggle('solid',!!q||view!=='home'||scrollY>16)
  if(state.priv&&view==='all'&&!q&&!state.files.length){page.innerHTML=screen('私人片库','独立索引 · iPad 共享需单独开启 · 未加密。',button('add','添加私人目录','plus','btn main'));return}if(!q&&view==='discover'){page.innerHTML=discover();bindCinema();return}if(!q&&view==='sources'){page.innerHTML=sources();if(state.priv){page.querySelectorAll('.panel:not(:first-of-type)').forEach(x=>x.remove());page.querySelector('h1').textContent='私人目录管理'}return}
@@ -54,13 +54,14 @@ function popup(html){modal.innerHTML=button('dismiss','','close','round close','
 function box(title,content){popup('<div class="dt"><h2>'+esc(title)+'</h2>'+content+'<p id="note"></p></div>')}
 function detail(g){
  current=g.group
- popup('<div class="detailimg">'+image(g,true)+'<h1>'+esc(g.title)+'</h1>'+meta(g)+'</div><div class="dt"><p>'+esc(g.plot||(g.sample?'原创视觉样片，用于预览片库界面。':'暂无简介。'))+'</p>'+(g.via?'<p class="mute">'+[g.via,g.studio,g.release,g.actor].filter(Boolean).map(esc).join(' · ')+'</p>':'')+'<div class="actions">'+button('star',star(g)?'已加入片单':'加入片单',star(g)?'ok':'plus','btn',g.group)+(g.sample?button('add','连接真实片库','disk','btn main'):state.priv?(g.code?button('jobs','刮削资料','search','btn main',g.id):''):button('lookup','匹配资料','search','btn',g.id))+'</div>'+(g.sample?'':'<h3>'+(g.type==='tv'?'剧集':'资源与位置')+' · '+g.items.length+'</h3>'+g.items.map(x=>'<div class="row"><div><b>'+esc((x.ltx?'LTX · ':x.cracked?'破解 · ':'')+(x.ep||state.sources.find(y=>y.id===x.source)?.name))+' · '+(x.size/1073741824).toFixed(2)+' GiB <span id="i'+x.id+'"></span></b><span class="mute">'+esc(x.path)+(x.seconds?' · 内置累计 '+Math.floor(x.seconds/60)+' 分 '+Math.floor(x.seconds%60)+' 秒':'')+(x.subs?.length?' · '+x.subs.length+' 份字幕':'')+'</span></div>'+(state.priv?'':button('upgrade','版本','','btn',x.id)+button('subs','字幕','','btn',x.id))+button('show','','folder','round',x.id,'打开位置')+button('inside','内置播放','play','btn main',x.id)+button('play','默认播放器','','btn',x.id)+'</div>').join(''))+'<p id="note"></p></div>')
+ popup('<div class="detailimg">'+image(g,true)+'<h1>'+esc(g.title)+'</h1>'+meta(g)+'</div><div class="dt"><p>'+esc(g.plot||(g.sample?'原创视觉样片，用于预览片库界面。':'暂无简介。'))+'</p>'+(g.via?'<p class="mute">'+[g.via,g.studio,g.release,g.actor].filter(Boolean).map(esc).join(' · ')+'</p>':'')+'<div class="actions">'+button('star',star(g)?'已加入片单':'加入片单',star(g)?'ok':'plus','btn',g.group)+(g.sample?button('add','连接真实片库','disk','btn main'):state.priv?(g.code?button('jobs','刮削资料','search','btn main',g.id):''):button('lookup','匹配资料','search','btn',g.id))+'</div>'+(g.sample?'':'<h3>'+(g.type==='tv'?'剧集':'资源与位置')+' · '+g.items.length+'</h3>'+g.items.map(x=>'<div class="row"><div><b>'+esc((x.ltx?'LTX · ':x.cracked?'破解 · ':'')+(x.ep||state.sources.find(y=>y.id===x.source)?.name))+' · '+(x.size/1073741824).toFixed(2)+' GiB <span id="i'+x.id+'"></span></b><span class="mute">'+esc(x.path)+(x.seconds?' · 内置累计 '+Math.floor(x.seconds/60)+' 分 '+Math.floor(x.seconds%60)+' 秒':'')+(x.subs?.length?' · '+x.subs.length+' 份字幕':'')+'</span></div>'+(state.pad?'':button('autoSub','自动配中文字幕','','btn',x.id,'联网查询视频指纹，保存到视频旁'))+(state.priv?'':button('upgrade','版本','','btn',x.id)+button('subs','字幕','','btn',x.id))+button('show','','folder','round',x.id,'打开位置')+button('inside','内置播放','play','btn main',x.id)+button('play','默认播放器','','btn',x.id)+'</div>').join(''))+'<p id="note"></p></div>')
  if(state.pad)return; (async()=>{for(const x of g.items.slice(0,6)){if(!$('i'+x.id))break;const v=x.probe||await api('probe',{id:x.id});if(v&&$('i'+x.id)){x.probe=v;$('i'+x.id).textContent=' · '+[v.quality,v.hdr?'HDR':'',v.codec,v.rate+' Mbps',v.audio].filter(Boolean).join(' · ')}}})().catch(()=>{})
 }
 function go(k){closeDock();if(state.priv&&k==='home')k='all';q='';view=k;kind='';limit=48;slide=0;modal.close();header();render();scrollTo(0,0)}
 function back(){if($('dock')){closeDock();return}if(modal.open)modal.close();else if(q||view!=='home')go('home')}
 function note(t){if(modal.open&&$('note'))$('note').textContent=t;else msg(t)}
 async function act(a,k){if(state.pad&&a==='play')a='inside';
+ if(!state.pad&&await extra(a,k))return
  if(await studio(a,k))return
  if(await finderAction(a,k))return
 
@@ -87,7 +88,7 @@ async function act(a,k){if(state.pad&&a==='play')a='inside';
  if(a==='remove'){if(a==='remove'&&!confirm('仅移除该媒体源的索引，保留硬盘文件。继续？'))return;state=await api(a,{id:k});return render()}
  if(a==='inside'){
  const x=state.files.find(v=>v.id===k)
- box(x.title,'<video controls autoplay playsinline style="width:100%;max-height:62vh;background:black" src="watch/'+x.id+'"></video><div class="actions">'+button('detail','返回详情','','btn',x.group)+button('play','默认播放器','play','btn',x.id)+'</div>')
+ box(x.title,'<video controls autoplay playsinline style="width:100%;max-height:62vh;background:black" src="watch/'+x.id+'"><track default kind="subtitles" srclang="zh" label="中文" src="track/'+x.id+'"></video><div class="actions">'+button('detail','返回详情','','btn',x.group)+button('play','默认播放器','play','btn',x.id)+'</div>')
  const video=modal.querySelector('video')
  let since=0,started=false
  function flush(){if(!since)return;let delta=(performance.now()-since)/1000;since=0;api('watched',{id:k,delta}).then(h=>Object.assign(x,h)).catch(()=>{})}
@@ -276,3 +277,33 @@ async function sharing(a){
 
 
 
+// 双页图以中线为界，完整保留右页。竖版封面不裁切，原图不改写。
+document.addEventListener('load',e=>{
+ const img=e.target
+ if(img.matches?.('.art img.privateCover')&&img.naturalWidth>img.naturalHeight){
+  img.classList.add('spread')
+  img.parentElement.style.aspectRatio=String(img.naturalWidth/(2*img.naturalHeight))
+ }
+},true)
+async function extra(a,k){
+ if(a==='autoSub'){
+  note('正在匹配中文字幕…')
+  const result=await api('autoSub',{id:k})
+  state=await api('state')
+  note('中文字幕已配置 · '+result)
+  return true
+ }
+ if(a==='update'){
+  box('软件更新','<p>当前版本 '+esc(state.version)+' · 正在检查 GitHub 正式版…</p>')
+  const info=await api('checkUpdate')
+  if(!modal.open||!modal.textContent.includes('正在检查 GitHub'))return true
+  box('软件更新','<p>当前版本 '+esc(state.version)+'</p>'+(info.message?'<p>'+esc(info.message)+'</p>':'<h3>发现新版 '+esc(info.v)+'</h3><p style="white-space:pre-wrap">'+esc(info.notes)+'</p><p>校验通过后会关闭并重启，保留片库和配置。</p>'+button('applyUpdate','下载并重启','','btn main',info.v)))
+  return true
+ }
+ if(a==='applyUpdate'){
+  note('正在下载并校验，请勿退出…')
+  await api('applyUpdate',{v:k})
+  window.chrome.webview.postMessage('upgrade')
+  return true
+ }
+}

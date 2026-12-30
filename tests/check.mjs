@@ -26,3 +26,5 @@ for (const name of fs.readdirSync('.',{recursive:false})){
 for(const rel of assets.filter(x=>/\.[cm]?js$/.test(x)))execFileSync(process.execPath,['--check',path.join('resources',rel)])
 console.log('PASS Bubideo '+version+' | '+assets.length+' assets | syntax, size, version, changelog')
 
+
+execFileSync(process.execPath,['tests/features.mjs'],{stdio:'inherit'})

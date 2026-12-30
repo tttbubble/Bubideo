@@ -50,7 +50,7 @@ foreach ($name in 'Bubideo.ico','Browser.cmd','Bubideo.cmd','VERSION','CHANGELOG
 }
 # 白名单限定可发布内容，开发者目录中的配置、数据库、缓存不得出现在绿色包。
 foreach ($rel in (Get-Content -LiteralPath 'scripts/assets.txt' -Encoding UTF8)) {
-    if ($rel -notmatch '^(posters/)?[a-zA-Z0-9_.-]+\.(js|cjs|mjs|html|css|webp|png|jpg)$') {throw "Invalid asset: $rel"}
+    if ($rel -ne 'upgrade.ps1' -and $rel -notmatch '^(posters/)?[a-zA-Z0-9_.-]+\.(js|cjs|mjs|html|css|webp|png|jpg)$') {throw "Invalid asset: $rel"}
     $dest = Join-Path $assets $rel
     New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path 'resources' $rel) -Destination $dest
