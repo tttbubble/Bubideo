@@ -35,3 +35,6 @@ sources.mjs
 start.mjs
 touch.png
 version.mjs
+subs.mjs
+update.mjs
+upgrade.ps1

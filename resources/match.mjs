@@ -2,7 +2,7 @@ import {version} from './version.mjs'
 // Adapted from Mukicheung/Cue cinebridge/connectors.py (Apache-2.0). See NOTICE.
 import fs from 'node:fs/promises'
 import p from 'node:path'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {Readable,Transform} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {createWriteStream} from 'node:fs'
@@ -16,10 +16,10 @@ export function rank(t,c){
  const s=String(c.name||''),y=c.year||year(s),e=ep(c.ep||s),want=ep(t.ep)
  if(!norm(t.title)||![c.title,stem(s),...(c.ref?[(String(c.title).replace(/^\d{3,6}\s+/,"").match(/^[\u4e00-\u9fff]+\d*(?=\s+[A-Za-z]|$)/)||[])[0]]:[]),...(c.local&&c.sub&&t.path&&norm(p.parse(s).name.replace(/\.(chs|zh|zh-cn)$/i,''))===norm(p.parse(t.path).name)?[t.title]:[])].some(v=>norm(v)===norm(t.title)))return
  if(t.year&&y&&(!Number.isInteger(+y)||Math.abs(+t.year-y)>1))return
- if(e.join()!=want.join()||(!want.length&&/S\d{1,2}\b|第\d+季/i.test(s)))return
- const size=Number(c.size)||0,q=res(s+' '+(c.quality||'')),cn=/中字|中文|简体|中英|双语|chs|zh|chi\b/i.test(s+' '+c.lang)
+ if(!c.fingerprint&&(e.join()!=want.join()||(!want.length&&/S\d{1,2}\b|第\d+季/i.test(s))))return
+ const size=Number(c.size)||0,q=res(s+' '+(c.quality||'')),cn=/中字|中文|简繁|繁体|简体|中英|双语|特效字幕|chs|cht|zh|chi\b/i.test(s+' '+c.lang)
  const score=[+!(/BDMV|原盘|\.iso\b/i.test(s)),q,+(!!y&&+t.year===+y),+cn,+/HDR|Dovi|Dolby.Vision/i.test(s),size>=4*1024**3&&size<=65*1024**3?1:size?0:-1,size]
- if(c.sub)score.unshift(+(!!t.path&&norm(p.parse(t.path).name)===norm(p.parse(s).name.replace(/\.(chs|zh|zh-cn)$/i,''))),+cn,+(q>0&&q===res(t.path)),+!!c.local)
+ if(c.sub)score.unshift(+!!c.fingerprint,+(!!t.path&&norm(p.parse(t.path).name)===norm(p.parse(s).name.replace(/\.(chs|zh|zh-cn)$/i,''))),+cn,+(q>0&&q===res(t.path)),+!!c.local)
  return {...c,score,quality:q===2160?'4K':q?q+'p':'',cn}
 }
 const cmp=(a,b)=>{for(let i=0;i<a.score.length;i++)if(a.score[i]!=b.score[i])return b.score[i]-a.score[i];return 0}
@@ -63,8 +63,8 @@ export async function search(t,cfg,sub,files){
  function add(source,job){const start=Date.now();jobs.push(job.then(v=>{checks.push({source,status:'ok',count:v.length,ms:Date.now()-start});rows.push(...v)}).catch(e=>{const code=e.message.match(/HTTP (\d{3})/)?.[1]||(['ENOTFOUND','ECONNREFUSED','ECONNRESET','UND_ERR_CONNECT_TIMEOUT','ETIMEDOUT'].includes(e.cause?.code)?e.cause.code:e.name==='TimeoutError'?'TIMEOUT':'FAILED');checks.push({source,status:code,ms:Date.now()-start});errors.push(source+' · '+({401:'服务要求授权，请检查令牌',403:'服务拒绝访问',429:'请求过多，请稍后再试',ENOTFOUND:'域名解析失败',TIMEOUT:'连接超时',UND_ERR_CONNECT_TIMEOUT:'连接超时',ETIMEDOUT:'连接超时',FAILED:'连接失败或返回格式异常'}[code]||'连接失败 '+code))}))}
  if(cfg.feed)add('目录',catalog(cfg,t))
  if(sub){
+ if(t.path)add('射手指纹',shooter(t))
  if(cfg.key)add('OpenSubtitles',online(t,cfg))
- else errors.push('未设置 OpenSubtitles API Key，仍会查找本地字幕和目录。')
  for(const dir of new Set([p.dirname(t.path),cfg.dir].filter(Boolean)))add('字幕文件夹',fs.readdir(dir,{withFileTypes:true}).then(ls=>ls.filter(x=>x.isFile()&&/\.(srt|ass|vtt|ssa)$/i.test(x.name)).map(x=>({name:x.name,sub:true,local:p.join(dir,x.name),source:'本地字幕'}))))
  }else{
  if(cfg.gateway)add('Cue',gateway(cfg,'search',{query:t.title}).then(data=>{if(!Array.isArray(data.items)||data.items.length>5000)throw Error('网关返回格式错误');return data.items.filter(v=>v&&typeof v.ref==='string'&&v.ref.length>0&&v.ref.length<=8192).map(v=>({name:String(v.name||v.title||''),title:v.title,quality:v.resolution,size:v.size,year:v.year,ref:v.ref,source:'Cue',magnet:v.magnet||''}))}))
@@ -75,11 +75,11 @@ export async function search(t,cfg,sub,files){
  const list=rows.filter(c=>!!c.sub===sub).map(c=>rank(t,c)).filter(Boolean).sort(cmp).slice(0,50)
  if(!sub){const exact=new Set(list.map(c=>c.ref).filter(Boolean));for(const c of rows.filter(v=>v.ref&&!exact.has(v.ref)).sort((a,b)=>res(b.name)-res(a.name))){if(list.length>=100)break;list.push({...c,related:true,quality:res(c.name)===2160?'4K':res(c.name)?res(c.name)+'p':''})}}
  for(const [id,v] of tickets)if(v.until<Date.now()||tickets.size>500)tickets.delete(id)
- return {checks,errors,items:list.map(c=>{let id=randomUUID();tickets.set(id,{c,t,until:Date.now()+900000});return {id,related:!!c.related,name:c.name,source:c.source,size:+c.size,quality:c.quality,cn:c.cn,lang:c.lang,action:c.sub?'配置字幕':c.local?'定位':(c.magnet||c.ref)?'交给下载器':'下载入库'}})}
+ return {checks,errors,items:list.map(c=>{let id=randomUUID();tickets.set(id,{c,t,until:Date.now()+900000});return {id,safe:!!(c.fingerprint||c.cn&&(c.local&&c.score[1]||c.osid&&t.tmdb||c.year&&t.year&&+c.year===+t.year)),related:!!c.related,name:c.name,source:c.source,size:+c.size,quality:c.quality,cn:c.cn,lang:c.lang,action:c.sub?'配置字幕':c.local?'定位':(c.magnet||c.ref)?'交给下载器':'下载入库'}})}
 }
-export async function install(id,cfg,dest){
+export async function install(id,cfg,dest,auto=false){
  let row=tickets.get(id);if(!row||row.until<Date.now())throw Error('结果已过期，请重新搜索')
- const {t,c}=row
+ const {t,c}=row;c.auto=auto
  if(c.local&&!c.sub){spawn('explorer.exe',['/select,',c.local],{windowsHide:true});return '已请求定位'}
  if(c.ref&&!c.magnet)c.magnet=(await gateway(cfg,'resolve',{ref:c.ref})).magnet
  if((c.ref||c.magnet)&&!c.sub){if(!/^magnet:\?xt=urn:btih:(?:[a-f\d]{40}|[a-z2-7]{32})(?:&|$)/i.test(c.magnet))throw Error('下载标识无效');const m='magnet:?xt=urn:btih:'+c.magnet.split(':')[3].split('&')[0];await new Promise((ok,no)=>spawn('rundll32.exe',['url.dll,FileProtocolHandler',m],{windowsHide:true}).once('error',no).once('exit',n=>n?no(Error('请检查磁力下载器')):ok()));return '已请求默认下载器，请在下载器中确认'}
@@ -92,7 +92,9 @@ export async function install(id,cfg,dest){
  let buf
  if(c.local){if((await fs.stat(c.local)).size>8e6)throw Error('字幕过大');buf=await fs.readFile(c.local)}
  else buf=await request(c.osid?(await os(cfg,'download',{file_id:c.osid,sub_format:'srt'})).link:c.url)
+ if(c.auto&&buf.toString().includes('�'))buf=Buffer.from(new TextDecoder('gb18030',{fatal:true}).decode(buf))
  if(!/-->|^Dialogue\s*:/mi.test(buf.toString())||buf.includes(0)||/<html/i.test(buf.toString()))throw Error('字幕格式校验未通过')
+ if(c.auto&&!/[\u3400-\u9fff]/u.test(buf.toString()))throw Error('未检测到中文文本')
  await fs.writeFile(out,buf,{flag:'wx'});return '已配置 '+out
  }
  if(!dest)throw Error('请选择一个已添加的媒体目录')
@@ -117,3 +119,22 @@ async function gateway(cfg,method,data){
 }
 
 
+
+// 射手协议只读四段各 4 KiB，避免整片遍历 NAS；不上传真实文件名和目录。
+async function shooter(t){
+ const file=await fs.open(t.path,'r'),hashes=[]
+ try{
+ const {size}=await file.stat()
+ if(size<12288)return []
+ for(const pos of [4096,Math.floor(size*2/3),Math.floor(size/3),size-8192]){
+ const b=Buffer.alloc(4096)
+ if((await file.read(b,0,b.length,pos)).bytesRead!==4096)return []
+ hashes.push(createHash('md5').update(b).digest('hex'))
+ }
+ }finally{await file.close()}
+ const params=new URLSearchParams({filehash:hashes.join(';'),pathinfo:'video.mkv',format:'json',lang:'Chn'})
+ const data=await request('https://www.shooter.cn/api/subapi.php?'+params,{redirect:'error'},1000000)
+ if(data.length<=1)return []
+ const rows=JSON.parse(data.toString())
+ return rows.flatMap(v=>v.Files||[]).filter(v=>/^(srt|ass|ssa|vtt)$/i.test(v.Ext)&&/^https?:\/\/(?:[\w-]+\.)*(?:shooter\.cn|splayer\.org|shooter\.org|shooter\.cc)\//i.test(v.Link)).map((v,i)=>({title:t.title,year:t.year,ep:t.ep,name:'中文字幕 '+(i+1)+'.'+v.Ext,sub:true,lang:'zh',source:'射手指纹',fingerprint:true,url:v.Link.replace(/^http:/i,'https:')}))
+}

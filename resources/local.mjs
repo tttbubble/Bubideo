@@ -1,3 +1,5 @@
+import {autoSub,track} from './subs.mjs'
+import {check,prepare} from './update.mjs'
 import {version} from './version.mjs'
 import {health,reset} from './sources.mjs'
 const priv=import.meta.url.endsWith('?private'),scope=priv?'private':'main',other=priv?'main':'private'
@@ -354,6 +356,11 @@ async function mobile(address){
  try{
  if(!req.url.startsWith(prefix)||'http://'+req.headers.host!==origin)return res.writeHead(404).end()
  const route=req.url.slice(prefix.length)
+ if(/^track[/][a-f0-9]{24}$/.test(route)){
+ const x=one(route.slice(6))
+ const data=x?await track(x):''
+ return res.writeHead(data?200:404,{'Content-Type':'text/vtt; charset=utf-8','Cache-Control':'no-store'}).end(data)
+ }
  if(/^watch\/[a-f0-9]{24}$/.test(route))return serve(one(route.slice(6)),req,res)
  if(/^pic\/[a-f0-9]{24}\/(poster|back)$/.test(route)){
  const [,id,key]=route.split('/'),name=await art(id,key)
@@ -408,6 +415,17 @@ ipcMain.handle('bub',async(e,op,a={})=>{
  const x=one(a.id)
  if(priv&&['mobile','match','discover','findMedia','getMedia','key','settingsSave'].includes(op))throw Error('私人空间仅限本地使用');const cfg={gateway:true,...db.matchPrefs}
  switch(op){
+case 'checkUpdate':return check()
+case 'applyUpdate':return prepare(root,a.v,()=>Object.values(libraries).some(l=>l.busy()))
+case 'autoSub':{
+ if(!x)throw Error('资源不存在')
+ running++
+ try{
+ const name=await autoSub(fmt(x),cfg,priv)
+ x.subs=[...new Set([...(x.subs||[]),name.toLowerCase()])]
+ revision++;save();return name
+ }finally{running--}
+}
 case 'folders':return folders(a.path)
 case 'auto':db.prefs.auto=!!a.on;save();if(a.on)scheduleFilms();return state()
 case 'startjob':return begin(a)
@@ -478,6 +496,11 @@ const serverLocal=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+serverLocal.address().port||!req.url.startsWith(prefix))return res.writeHead(404).end()
  last=globalThis.activeAt=Date.now()
  const route=req.url.slice(prefix.length)
+ if(/^track[/][a-f0-9]{24}$/.test(route)){
+ const x=one(route.slice(6))
+ const data=x?await track(x):''
+ return res.writeHead(data?200:404,{'Content-Type':'text/vtt; charset=utf-8','Cache-Control':'no-store'}).end(data)
+ }
  if(/^watch\/[a-f0-9]{24}$/.test(route))return serve(one(route.slice(6)),req,res)
  if(req.method==='POST'&&route==='call'){
  if(req.headers.origin!=='http://'+req.headers.host||req.headers['content-type']!=='application/json')throw Error('无效请求')

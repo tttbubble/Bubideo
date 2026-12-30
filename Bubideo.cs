@@ -40,7 +40,7 @@ class Bubideo: Form {
  var core=web.CoreWebView2;core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;
  core.NavigationStarting+=(o,a)=>{if(a.Uri!=main&&a.Uri!=priv)a.Cancel=true;};
  core.NewWindowRequested+=(o,a)=>{a.Handled=true;if(a.Uri=="https://www.themoviedb.org/settings/api")Process.Start(a.Uri);};
- core.WebMessageReceived+=(o,a)=>{if((a.Source==main||a.Source==priv)&&a.TryGetWebMessageAsString()=="folder"){
+ core.WebMessageReceived+=(o,a)=>{if((a.Source==main||a.Source==priv)&&a.TryGetWebMessageAsString()=="upgrade"){BeginInvoke(new Action(Close));return;}if((a.Source==main||a.Source==priv)&&a.TryGetWebMessageAsString()=="folder"){
  using(var dlg=new FolderBrowserDialog()){dlg.Description="选择影片文件夹";dlg.ShowNewFolderButton=false;if(dlg.ShowDialog(this)==DialogResult.OK)core.PostWebMessageAsString(dlg.SelectedPath);}}};
  core.ContainsFullScreenElementChanged+=delegate{if(core.ContainsFullScreenElement){FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;}else{FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;}};
  core.Navigate(main);
