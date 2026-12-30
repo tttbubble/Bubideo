@@ -35,7 +35,8 @@ function section(title,arr,link='',label='查看全部'){
  return '<div class="section"><div class="head"><h2>'+esc(title)+'</h2><div class="fill"></div>'+(link?button(link==='add'?'add':'nav',label+'  ›','','',link):'')+'</div><div class="grid" style="--cols:'+width+'">'+arr.map(card).join('')+'</div></div>'}
 function screen(t,s,c){return '<div class="screen"><h1>'+esc(t)+'</h1><p class="mute">'+esc(s)+'</p>'+c+'</div>'}
 function sources(){return screen('媒体源与设置 · '+state.version,'同时连接电脑和极空间 Z4Pro。仅建立索引，保留原始文件结构。','<div class="panel"><div class="head"><h2>影视目录</h2>'+(!state.pad?button('update','检查更新','disk','btn'):'')+'<div class="fill"></div>'+button('add','添加媒体源','plus','btn main')+'</div>'+state.sources.map(s=>'<div class="row"><div><b>'+esc(s.name)+' · '+state.files.filter(x=>x.source===s.id).length+' 份'+(s.offline?' · 离线':'')+'</b><span class="mute">'+esc(s.path)+'</span></div>'+button('refresh','更新索引','','btn',s.id)+button('remove','移除','','btn',s.id)+'</div>').join('')+'<p>使用 Windows 已授权的映射盘或共享路径。建议为极影视共用目录授予只读权限。同一目录可在两个空间分别添加。</p></div><div class="panel"><h3>在线资料 · TMDB</h3><p>可选，仅用于电影与剧集在线资料。Cue 找资源、本地播放和私人库均可留空。<a style="color:#61ead2" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">申请 API Key（v3）↗</a> 密钥保存在当前便携目录，分享前请清除。</p><input id="apiKey" type="password" class="field" placeholder="'+(state.hasKey?'已配置，输入新密钥替换':'输入 TMDB API Key')+'"><div class="actions">'+button('key','保存密钥')+button('clearKey','清除')+'</div><p class="mute">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div><div class="panel"><h3>设备与播放</h3><p>电脑使用系统默认播放器。手机可通过同一局域网播放普通库资源。</p>'+button('mobile','连接手机','mobile')+'</div>')}
-function render(){document.body.classList.toggle('browse',view==='discover'&&!q);
+let pageObserver=null
+function render(){pageObserver?.disconnect();pageObserver=null;document.body.classList.toggle('browse',view==='discover'&&!q);
  group();if(state.pad&&!state.files.length&&view!=='discover'){page.innerHTML=screen('片库为空','请在 Windows 端添加目录','');return}nav.classList.toggle('solid',!!q||view!=='home'||scrollY>16)
  if(state.priv&&view==='all'&&!q&&!state.files.length){page.innerHTML=screen('私人片库','独立索引 · iPad 共享需单独开启 · 未加密。',button('add','添加私人目录','plus','btn main'));return}if(!q&&view==='discover'){page.innerHTML=discover();bindCinema();return}if(!q&&view==='sources'){page.innerHTML=sources();if(state.priv){page.querySelectorAll('.panel:not(:first-of-type)').forEach(x=>x.remove());page.querySelector('h1').textContent='私人目录管理'}return}
  const recent=groups.filter(g=>g.last).sort((a,b)=>b.last-a.last)
@@ -47,7 +48,22 @@ function render(){document.body.classList.toggle('browse',view==='discover'&&!q)
  if(kind)arr=arr.filter(g=>kind==='ltx'?g.ltx:kind==='cracked'?g.cracked:kind==='multi'?g.items.length>1:kind==='sub'?g.items.some(x=>x.subs?.length):g.items.some(x=>(x.probe?.quality||x.quality)===kind))
  if(view!=='history'||q)arr.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'zh',{numeric:true}):sort==='size'?(b.best.size||0)-(a.best.size||0):sort==='year'?Number(b.year)-Number(a.year):b.added-a.added)
  const labels={new:'最近入库',title:'名称 A–Z',year:'上映年份',size:'文件大小'}
- page.innerHTML=screen(q?'搜索结果':tabs[view]||({all:state.priv?'私人片库':'全部影片',history:'最近播放'}[view]),arr.length+' 部'+(!state.files.length&&!state.priv?' · 示例片库':''),'<div class="actions">'+Object.entries({'':'全部','4K':'4K','1080p':'1080p',sub:'外挂字幕',multi:'多份资源',...(state.priv?{ltx:'LTX',cracked:'破解'}:{})}).map(([k,v])=>button('kind',v,'','pill '+(kind===k?'sel':''),k)).join('')+'<div class="fill"></div>'+button('size',width===6?'放大海报':'标准海报','','pill')+(view==='history'?'':'<select id="sort">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(k===sort?'selected':'')+'>'+v+'</option>').join('')+'</select>')+'</div>'+(arr.length?section('',arr.slice(0,limit))+(arr.length>limit?button('more','加载更多'):''):'<div class="empty">'+icon('folder')+'<h2>暂无匹配影片</h2>换个筛选条件，或连接新的媒体目录。<br>'+button('add','添加媒体源')+'</div>'))
+ page.innerHTML=screen(q?'搜索结果':tabs[view]||({all:state.priv?'私人片库':'全部影片',history:'最近播放'}[view]),arr.length+' 部'+(!state.files.length&&!state.priv?' · 示例片库':''),'<div class="actions">'+Object.entries({'':'全部','4K':'4K','1080p':'1080p',sub:'外挂字幕',multi:'多份资源',...(state.priv?{ltx:'LTX',cracked:'破解'}:{})}).map(([k,v])=>button('kind',v,'','pill '+(kind===k?'sel':''),k)).join('')+'<div class="fill"></div>'+button('size',width===6?'放大海报':'标准海报','','pill')+(view==='history'?'':'<select id="sort">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(k===sort?'selected':'')+'>'+v+'</option>').join('')+'</select>')+'</div>'+(arr.length?section('',arr.slice(0,limit))+(arr.length>limit?'<div id="nextBatch" style="height:1px"></div>':''):'<div class="empty">'+icon('folder')+'<h2>暂无匹配影片</h2>换个筛选条件，或连接新的媒体目录。<br>'+button('add','添加媒体源')+'</div>'))
+ // 仅追加下一批，保留已加载海报及滚动位置。切换分类后旧观察器立即失效。
+ const end=$('nextBatch'),grid=page.querySelector('.grid')
+ if(end&&grid){
+  const observer=new IntersectionObserver(entries=>{
+   if(observer!==pageObserver||!end.isConnected||!entries.some(e=>e.isIntersecting))return
+   observer.unobserve(end)
+   const batch=arr.slice(limit,limit+48)
+   grid.insertAdjacentHTML('beforeend',batch.map(card).join(''))
+   limit+=batch.length
+   if(limit>=arr.length){end.remove();observer.disconnect();pageObserver=null}
+   else observer.observe(end)
+  },{rootMargin:'0px 0px 380px 0px'})
+  pageObserver=observer
+  observer.observe(end)
+ }
  if($('sort'))$('sort').onchange=e=>{sort=e.target.value;render()}
 }
 function popup(html){modal.innerHTML=button('dismiss','','close','round close','','关闭')+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
@@ -76,7 +92,7 @@ async function act(a,k){if(state.pad&&a==='play')a='inside';
  if(a==='slide'){slide=+k;return render()}
  if(a==='kind'){kind=k;limit=48;return render()}
  if(a==='size'){width=width===6?4:6;return render()}
- if(a==='more'){limit+=48;return render()}
+
  if(a==='detail')return detail(get(k))
  if(a==='star'){state=await api('star',{key:k});render();if(modal.open)detail(get(k));return}
 
@@ -100,7 +116,8 @@ async function act(a,k){if(state.pad&&a==='play')a='inside';
  const observer=new MutationObserver(()=>{if(!video.isConnected)stop()})
  observer.observe(modal,{childList:true});modal.addEventListener('close',stop);return
  }
- if(a==='play'||a==='show'){state=await api(a,{id:k});return render()}
+ if(a==='show'){const result=await api('show',{id:k});if(!result.selected)note('已请求打开文件夹，未能自动选中文件');return}
+ if(a==='play'){state=await api(a,{id:k});return render()}
  if(a==='key'||a==='clearKey'){state=await api('key',{key:a==='key'?$('apiKey').value:''});render();return msg('已保存')}
  if(a==='fixfilm'){closeDock();const g=get(k);if(!g)return;current=k;return act('lookup',g.id)}
  if(a==='lookup')return box('匹配在线资料','<input class="field" id="query" value="'+esc(get(current).title)+'">'+button('find','搜索资料','search','btn main',k)+'<div id="hits"></div>')
