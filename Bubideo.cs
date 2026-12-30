@@ -17,7 +17,23 @@ class Bubideo: Form {
 
  [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int len);
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);int dark=1,color=0x1D110B,round=2;DwmSetWindowAttribute(Handle,20,ref dark,4);DwmSetWindowAttribute(Handle,35,ref color,4);DwmSetWindowAttribute(Handle,33,ref round,4);}
+ // 交给 Windows Shell 解析完整路径，避免 /select, 在带空格、逗号的路径上出现歧义。
+ [System.Runtime.InteropServices.DllImport("shell32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,ExactSpelling=true)]
+ static extern int SHParseDisplayName(string name,IntPtr ctx,out IntPtr item,uint flags,IntPtr attrs);
+ [System.Runtime.InteropServices.DllImport("shell32.dll",ExactSpelling=true)]
+ static extern int SHOpenFolderAndSelectItems(IntPtr item,uint count,IntPtr children,uint flags);
+ static int Locate(string file){
+  if(!Path.IsPathRooted(file)||!File.Exists(file))return 2;
+  Application.OleRequired();
+  IntPtr item=IntPtr.Zero;
+  try{
+   if(SHParseDisplayName(file,IntPtr.Zero,out item,0,IntPtr.Zero)==0&&item!=IntPtr.Zero&&
+      SHOpenFolderAndSelectItems(item,0,IntPtr.Zero,0)==0)return 0;
+  }finally{if(item!=IntPtr.Zero)System.Runtime.InteropServices.Marshal.FreeCoTaskMem(item);}
+  return 1;
+ }
  [STAThread] static void Main(string[] args){
+ if(args.Length==2&&args[0]=="--locate"){Environment.ExitCode=Locate(args[1]);return;}
  SetProcessDPIAware();Application.EnableVisualStyles();
  bool created;
  using(var guard=new Mutex(true,@"Local\BubideoApp20_"+AppDomain.CurrentDomain.BaseDirectory.ToLowerInvariant().GetHashCode(),out created)){

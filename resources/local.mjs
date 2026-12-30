@@ -15,7 +15,7 @@ import os from 'node:os'
 import {spawn,execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 const root=p.dirname(p.dirname(fileURLToPath(import.meta.url))),home=p.join(root,'library',scope==='private'?'private':'.'),web=p.join(root,'resources'),f=fs.promises
-let handle;const app={setName(){},setPath(){},requestSingleInstanceLock(){return true},exit:process.exit},net={fetch},protocol={registerSchemesAsPrivileged(){}},ipcMain={handle:(k,fn)=>handle=fn},dialog={showMessageBox:async()=>({response:0}),showOpenDialog:async()=>({filePaths:[]})},shell={showItemInFolder:v=>spawn('explorer.exe',['/select,',v],{windowsHide:true}),openPath:async v=>{spawn('rundll32.exe',['url.dll,FileProtocolHandler',v],{windowsHide:true});return ''}};if(false){}
+let handle;const app={setName(){},setPath(){},requestSingleInstanceLock(){return true},exit:process.exit},net={fetch},protocol={registerSchemesAsPrivileged(){}},ipcMain={handle:(k,fn)=>handle=fn},dialog={showMessageBox:async()=>({response:0}),showOpenDialog:async()=>({filePaths:[]})},shell={openPath:async v=>{spawn('rundll32.exe',['url.dll,FileProtocolHandler',v],{windowsHide:true});return ''}};if(false){}
 else {
 app.setName('Bubideo')
 fs.mkdirSync(home,{recursive:true});app.setPath('userData',home)
@@ -477,8 +477,15 @@ case 'stopjob':again=false;controller?.abort();return report()
  case 'match':{let results=await manualMovie(x,a.q,a.pick);if(results)return results;break}
  case 'probe':return probe(x)
  case 'play':case 'show':{
- if(!x||!vid.test(x.path)||!(await f.stat(x.path)).isFile())throw Error('文件已离线')
- if(op==='show')shell.showItemInFolder(x.path)
+ if(!x||!vid.test(x.path)||!(await f.stat(x.path).catch(()=>null))?.isFile())throw Error('文件已离线')
+ if(op==='show'){
+ // 只接受后端索引中的文件。原生定位失败时尝试打开父目录并说明降级。
+ try{await promisify(execFile)(p.join(root,'Bubideo.exe'),['--locate',x.path],{windowsHide:true,timeout:20000});return {selected:true}}
+ catch{
+ await new Promise((ok,no)=>spawn('explorer.exe',[p.dirname(x.path)],{windowsHide:false}).once('spawn',ok).once('error',()=>no(Error('无法打开文件夹，请检查共享路径和访问权限'))))
+ return {selected:false}
+ }
+ }
  else{const err=await shell.openPath(x.path);if(err)throw Error(err);const prev=db.history[x.id];db.history[x.id]={last:Date.now(),plays:(prev?.plays||0)+1};save()}break}
  case 'pair':if(a.toggle)await mobile(a.ip);return {...padInfo,hosts:hosts()}
  case 'private':return libraries[other].url
